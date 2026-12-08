@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { StatusBadge, StepDialog } from '../components/StepDialog'
 import { TalepList } from '../components/Talepler'
-import { ErrorNote, Spinner } from '../components/ui'
+import { ErrorNote, Segmented, Spinner } from '../components/ui'
 import { locale, t } from '../lib/i18n'
+import { readChoice, saveChoice } from '../lib/projeListe'
 import { formatMoment, isFinished, isOpen, parseDay, startOfWeek, today, useWorkshop, type Step, type Workshop } from '../lib/workshop'
 import { ProjectCard, Tile } from './Projeler'
 
@@ -11,9 +12,22 @@ import { ProjectCard, Tile } from './Projeler'
  * phone. What is late, stuck or waiting for someone, and what got done this
  * week. Each step opens the step window, where it can be approved.
  */
+type Donem = 'hafta' | 'ay' | 'tumu'
+const DONEMLER: Donem[] = ['hafta', 'ay', 'tumu']
+const DONEM_KEY = 'felix.ozet.donem'
+const SAYFA = 50
+
 export function Ozet() {
   const { data, error } = useWorkshop()
   const [openStep, setOpenStep] = useState<string | null>(null)
+  const [donem, setDonem] = useState<Donem>(() => readChoice<Donem>(DONEM_KEY, DONEMLER, 'hafta'))
+  const [shown, setShown] = useState(SAYFA)
+
+  function pickDonem(next: Donem) {
+    setDonem(next)
+    setShown(SAYFA)
+    saveChoice(DONEM_KEY, next)
+  }
 
   const view = useMemo(() => {
     if (!data) return null
@@ -21,7 +35,8 @@ export function Ozet() {
     const late = data.projects
       .filter((p) => p.due_date && p.due_date.slice(0, 10) < now && !isFinished(data.stepsOf(p.id)))
       .sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))
-    const since = startOfWeek().getTime()
+    const d = new Date()
+    const since = donem === 'hafta' ? startOfWeek().getTime() : donem === 'ay' ? new Date(d.getFullYear(), d.getMonth(), 1).getTime() : 0
     return {
       late,
       problems: data.steps.filter((s) => s.status === 'problem'),
@@ -33,11 +48,12 @@ export function Ozet() {
         .filter((s) => s.status === 'done' && s.finished_at && new Date(s.finished_at).getTime() >= since)
         .sort((a, b) => (b.finished_at ?? '').localeCompare(a.finished_at ?? '')),
     }
-  }, [data])
+  }, [data, donem])
 
   const daysLate = (due: string) => Math.round((parseDay(today()).getTime() - parseDay(due).getTime()) / 86_400_000)
 
   const who = (step: Step) => data?.assigneesOf(step.id).map((p) => p.full_name).join(', ')
+  const finishedTitle = donem === 'hafta' ? t('Bu hafta biten işler') : donem === 'ay' ? t('Bu ay biten işler') : t('Biten işler')
   const calm = view && !view.late.length && !view.problems.length && !view.reviews.length && !view.talepler.length
 
   return (
@@ -64,7 +80,11 @@ export function Ozet() {
             <Tile label={t('Açık sorun')} value={view.problems.length} tone="problem" />
             <Tile label={t('Onay bekleyen')} value={view.reviews.length} tone="review" />
             <Tile label={t('Açık talep')} value={view.talepler.length} tone="active" />
-            <Tile label={t('Bu hafta biten')} value={view.finished.length} tone="done" />
+            <Tile
+              label={donem === 'hafta' ? t('Bu hafta biten') : donem === 'ay' ? t('Bu ay biten') : t('Biten (tümü)')}
+              value={view.finished.length}
+              tone="done"
+            />
           </div>
 
           {calm ? <div className="card empty">{t('Geciken proje, açık sorun, onay bekleyen iş veya açık talep yok.')}</div> : null}
@@ -121,11 +141,21 @@ export function Ozet() {
             </section>
           ) : null}
 
-          <section className="stack" aria-label={t('Bu hafta biten işler')}>
-            <h3>{t('Bu hafta biten işler')}</h3>
+          <section className="stack" aria-label={finishedTitle}>
+            <h3>{finishedTitle}</h3>
+            <Segmented
+              label={t('Dönem')}
+              value={donem}
+              onChange={pickDonem}
+              options={[
+                { value: 'hafta', label: t('Bu hafta') },
+                { value: 'ay', label: t('Bu ay') },
+                { value: 'tumu', label: t('Tümü') },
+              ]}
+            />
             {view.finished.length ? (
               <div className="job-list">
-                {view.finished.map((s) => (
+                {view.finished.slice(0, shown).map((s) => (
                   <StepCard
                     data={data}
                     onOpen={setOpenStep}
@@ -136,8 +166,15 @@ export function Ozet() {
                 ))}
               </div>
             ) : (
-              <div className="card empty">{t('Bu hafta henüz biten iş yok.')}</div>
+              <div className="card empty">
+                {donem === 'hafta' ? t('Bu hafta henüz biten iş yok.') : donem === 'ay' ? t('Bu ay henüz biten iş yok.') : t('Henüz biten iş yok.')}
+              </div>
             )}
+            {view.finished.length > shown ? (
+              <button type="button" className="btn press" onClick={() => setShown((n) => n + SAYFA)}>
+                {t('Daha fazla göster')}
+              </button>
+            ) : null}
           </section>
         </>
       )}

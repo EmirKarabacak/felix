@@ -213,10 +213,12 @@ await dialog(selim).getByRole('button', { name: 'Onayla' }).click()
 await dialog(selim).locator('.facts .status-done').waitFor()
 await closeDialog(selim)
 
-// ---- Takvim ----
+// ---- Sırala and Firma (Takvim was removed in the launch update) ----
 await nav(page, 'Projeler')
 await page.getByRole('button', { name: 'Yeni proje' }).click()
 await dialog(page).getByLabel('Proje adı').fill('Geciken filtre')
+await dialog(page).getByLabel('Firma', { exact: true }).selectOption({ label: '+ Yeni firma ekle…' })
+await dialog(page).getByLabel('Yeni firma adı').fill('Deneme Kimya Ltd.')
 await dialog(page).getByLabel('Teslim tarihi').fill('2026-01-15')
 await dialog(page).getByLabel('Proje türü').selectOption({ label: 'Filtre Grubu' })
 await dialog(page).getByRole('button', { name: 'Projeyi oluştur' }).click()
@@ -231,48 +233,45 @@ await dialog(page).waitFor({ state: 'detached' })
 
 await nav(page, 'Projeler')
 await page.locator('.project-grid').waitFor()
-expect(await page.locator('.tl').count() === 0, 'Projeler opens in the list view, as before')
-await page.getByRole('group', { name: 'Görünüm' }).getByRole('button', { name: 'Takvim' }).click()
-await page.locator('.tl').waitFor()
-expect(await page.locator('.tl-row').count() === 2 && await page.locator('.project-grid').count() === 0, 'Takvim shows one row per project instead of the cards')
-expect(await page.locator('.tl-row', { hasText: 'Geciken filtre' }).locator('.tl-bar.tl-late').count() === 1, 'a project past its delivery date is drawn as late')
-expect(await page.locator('.tl-row', { hasText: '500 m³/gün RO Ünitesi' }).locator('.tl-mark').count() === 2, 'steps with a due date appear as dots')
-const geometry = await page.evaluate(() => {
-  const row = [...document.querySelectorAll('.tl-row')].find((r) => r.textContent.includes('500 m³'))
-  const bar = row.querySelector('.tl-bar').getBoundingClientRect()
-  const today = document.querySelector('.tl-today').getBoundingClientRect()
-  const marks = [...row.querySelectorAll('.tl-mark')].map((m) => m.getBoundingClientRect().left)
-  return { starts: bar.left <= today.left + 1, ends: bar.right > today.left, marksInside: marks.every((m) => m > today.left && m < bar.right), width: bar.width }
-})
-expect(geometry.starts && geometry.ends && geometry.marksInside, 'the bar runs from before today to the delivery date, with the dots inside it')
-// 1 March 2027 is 147 days after 5 October 2026; the bar is one day wider than the gap.
-const expectedDays = Math.round((Date.UTC(2027, 2, 1) - Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000) + 1
-expect(Math.abs(geometry.width - expectedDays * 14) < 1, `the bar's length matches the number of days to delivery (${expectedDays})`)
-await page.screenshot({ path: `${SHOTS}/46-takvim.png` })
+const names = async () => (await page.locator('a.project-card').allTextContents()).map((x) => (x.includes('Geciken filtre') ? 'G' : x.includes('500 m³') ? 'R' : '?')).join('')
+expect(await page.getByRole('button', { name: 'Takvim' }).count() === 0, 'Takvim is gone from Projeler')
+expect((await names()) === 'GR', 'by default the nearest delivery date comes first')
+await page.getByLabel('Sırala').selectOption({ label: 'Sırala: A-Z' })
+await page.waitForFunction(() => document.querySelector('a.project-card')?.textContent.includes('500 m³'))
+ok('Sırala A-Z puts "500 m³..." before "Geciken filtre"')
+await page.getByLabel('Sırala').selectOption({ label: 'Sırala: En yeni' })
+await page.waitForFunction(() => document.querySelector('a.project-card')?.textContent.includes('Geciken filtre'))
+ok('Sırala En yeni puts the newest project first')
+await page.getByLabel('Firma', { exact: true }).selectOption({ label: 'Deneme Kimya Ltd.' })
+await page.waitForFunction(() => document.querySelectorAll('a.project-card').length === 1)
+expect((await names()) === 'G', 'the Firma filter shows only that company\'s projects')
+await page.screenshot({ path: `${SHOTS}/46-projeler-sirala.png` })
 await page.reload()
-await page.locator('.tl').waitFor()
-ok('the chosen view is remembered after a reload')
-await page.locator('.tl-row', { hasText: 'Geciken filtre' }).locator('.tl-label').click()
-await page.getByRole('heading', { name: 'Geciken filtre' }).waitFor()
-ok('a project opens from the timeline')
+await page.locator('.project-grid').waitFor()
+expect(
+  (await names()) === 'G' && (await page.getByLabel('Sırala').inputValue()) === 'yeni',
+  'the chosen company and sort are remembered after a reload',
+)
+expect(await page.getByRole('searchbox').count() === 0, 'the search box is only in Biten')
+await page.getByLabel('Firma', { exact: true }).selectOption({ label: 'Firma: Tümü' })
+await page.waitForFunction(() => document.querySelectorAll('a.project-card').length === 2)
+ok('Firma: Tümü shows every project again')
 
-// ---- Takvim on a phone ----
+// ---- Projeler on a phone ----
 const emirPhone = await (await browser.newContext(PHONE)).newPage()
 watch(emirPhone, 'emir-phone')
 await signIn(emirPhone, 'emir', 'emir1234')
-await emirPhone.getByRole('group', { name: 'Görünüm' }).getByRole('button', { name: 'Takvim' }).click()
-await emirPhone.locator('.tl').waitFor()
+await emirPhone.locator('.project-grid').waitFor()
 await emirPhone.waitForTimeout(300)
-await emirPhone.screenshot({ path: `${SHOTS}/47-takvim-telefon.png` })
-const scroll = await emirPhone.evaluate(() => {
-  const tl = document.querySelector('.tl')
-  return { page: document.documentElement.scrollWidth > window.innerWidth, inner: tl.scrollWidth > tl.clientWidth }
-})
-expect(!scroll.page && scroll.inner, 'on a phone the timeline scrolls inside its own box, not the whole page')
+await emirPhone.screenshot({ path: `${SHOTS}/47-projeler-telefon.png` })
+expect(
+  await emirPhone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  'on a phone the Firma and Sırala boxes fit without sideways scrolling',
+)
 
 await browser.close()
 if (problems.length) {
   console.log('Browser problems:\n' + problems.join('\n'))
   process.exit(1)
 }
-console.log(`ALL ${step} APPROVAL AND TIMELINE CHECKS PASSED`)
+console.log(`ALL ${step} APPROVAL AND PROJELER LIST CHECKS PASSED`)
