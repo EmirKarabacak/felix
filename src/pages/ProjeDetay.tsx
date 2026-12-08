@@ -6,6 +6,7 @@ import { Dialog, ErrorNote, Field, Icon, Spinner } from '../components/ui'
 import { useProfile } from '../lib/auth'
 import { t } from '../lib/i18n'
 import { canManage, supabase } from '../lib/supabase'
+import { projeKopyala } from '../lib/malzeme'
 import { tarihText } from '../lib/rapor'
 import { canManageFiles, formatDay, isFinished, isOpen, musteriKoduYenile, projeTeslim, useWorkshop, type Project, type Workshop } from '../lib/workshop'
 import { ProgressStrip, progressText } from './Projeler'
@@ -173,7 +174,7 @@ export function ProjeDetay() {
                 <span className="step-status">
                   {openTalep ? (
                     <span className="badge status-problem talep-mark">
-                      {openTalep.kind === 'malzeme' ? t('Malzeme talebi') : t('Çizim talebi')}
+                      {openTalep.kind === 'malzeme' ? t('Malzeme talebi') : openTalep.kind === 'sarf' ? t('Sarf talebi') : t('Çizim talebi')}
                     </span>
                   ) : null}
                   <StatusBadge step={s} />
@@ -299,6 +300,7 @@ function EditProjectDialog({ project, data, onClose }: { project: Project; data:
   const [due, setDue] = useState(project.due_date ?? '')
   const [companyId, setCompanyId] = useState(project.company_id ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmCopy, setConfirmCopy] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -368,7 +370,46 @@ function EditProjectDialog({ project, data, onClose }: { project: Project; data:
           {busy ? t('Kaydediliyor…') : t('Kaydet')}
         </button>
       </form>
-      {confirmDelete ? (
+      {data.launchReady && !confirmDelete ? (
+        confirmCopy ? (
+          <div className="dialog-foot">
+            <div className="note note-info">
+              {t('Aynı firma, adımlar ve kişilerle "{name} (kopya)" açılır. Tarihler, dosyalar ve geçmiş kopyalanmaz.', {
+                name: project.name,
+              })}
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-big press"
+              disabled={busy}
+              onClick={() => {
+                let made: string | null = null
+                void run(
+                  async () => {
+                    const result = await projeKopyala(project.id)
+                    made = (result.data as string | null) ?? null
+                    return result
+                  },
+                  () => {
+                    onClose()
+                    if (made) navigate(`/projeler/${made}`)
+                  },
+                )
+              }}
+            >
+              {t('Evet, kopyasını oluştur')}
+            </button>
+            <button type="button" className="btn btn-quiet btn-big press" onClick={() => setConfirmCopy(false)}>
+              {t('Vazgeç')}
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-quiet btn-big press" onClick={() => setConfirmCopy(true)}>
+            {t('Projeyi kopyala')}
+          </button>
+        )
+      ) : null}
+      {confirmCopy ? null : confirmDelete ? (
         <div className="dialog-foot">
           <div className="note note-error">
             {t('Proje, bütün adımları ve geçmişiyle birlikte silinecek. Geri alınamaz.')}
