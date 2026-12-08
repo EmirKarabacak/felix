@@ -203,7 +203,7 @@ grant all on public.malzemeler to service_role;
 -- ---- Requests: sarf, kalite and the picked item ----
 alter table public.talepler drop constraint if exists talepler_kind_check;
 alter table public.talepler add constraint talepler_kind_check check (kind in ('malzeme', 'cizim', 'sarf'));
-alter table public.talepler add column if not exists kalite text check (kalite is null or length(kalite) <= 60);
+alter table public.talepler add column if not exists kalite text check (kalite is null or length(kalite) <= 100);
 alter table public.talepler add column if not exists malzeme_id uuid references public.malzemeler (id) on delete set null;
 
 -- The old five-argument version is replaced by the one below, which still
@@ -447,6 +447,8 @@ as $$
 declare
   v_src public.projects%rowtype;
   v_id uuid;
+  v_step record;
+  v_new uuid;
 begin
   if public.current_panel() not in ('ceo', 'manager') or public.current_panel() is null then
     raise exception 'Projeyi yalnızca Genel Müdür, IT ve Bölüm Sorumluları kopyalayabilir.' using errcode = '42501';
@@ -457,27 +459,23 @@ begin
   end if;
 
   insert into public.projects (name, project_type_id, company_id, created_by)
-  values (left(v_src.name || ' (kopya)', 200), v_src.project_type_id, v_src.company_id, auth.uid())
+  values (left(v_src.name, 112) || ' (kopya)', v_src.project_type_id, v_src.company_id, auth.uid())
   returning id into v_id;
 
-  create temp table if not exists pg_temp.kopya_adim (eski uuid, yeni uuid) on commit drop;
-  delete from pg_temp.kopya_adim;
-  with eski as (
-    select id, step_type_id, name, position, row_number() over (order by position, id) as n
-    from public.project_steps where project_id = p_project_id
-  ), yeni as (
+  -- One step at a time, so each new step gets exactly its own people.
+  for v_step in
+    select id, step_type_id, name, position from public.project_steps
+    where project_id = p_project_id order by position, id
+  loop
     insert into public.project_steps (project_id, step_type_id, name, position)
-    select v_id, step_type_id, name, position from eski order by n
-    returning id, position, name
-  )
-  insert into pg_temp.kopya_adim (eski, yeni)
-  select e.id, y.id from eski e join yeni y on y.position = e.position and y.name = e.name;
-
-  insert into public.step_assignees (step_id, user_id)
-  select distinct k.yeni, sa.user_id
-  from pg_temp.kopya_adim k
-  join public.step_assignees sa on sa.step_id = k.eski
-  join public.profiles p on p.id = sa.user_id and p.active;
+    values (v_id, v_step.step_type_id, v_step.name, v_step.position)
+    returning id into v_new;
+    insert into public.step_assignees (step_id, user_id)
+    select v_new, sa.user_id
+    from public.step_assignees sa
+    join public.profiles p on p.id = sa.user_id and p.active
+    where sa.step_id = v_step.id;
+  end loop;
 
   return v_id;
 end;

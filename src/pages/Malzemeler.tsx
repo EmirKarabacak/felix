@@ -119,7 +119,7 @@ export function Malzemeler() {
 }
 
 /** "AISI 304, AISI 316L" → ["AISI 304", "AISI 316L"], without blanks or repeats. */
-const splitKaliteler = (text: string) => [...new Set(text.split(',').map((k) => k.trim()).filter(Boolean))]
+const splitKaliteler = (text: string) => [...new Set(text.split(',').map((k) => k.trim().slice(0, 100)).filter(Boolean))]
 
 function MalzemeDialog({
   item,
