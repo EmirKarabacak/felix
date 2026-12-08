@@ -234,7 +234,10 @@ async function rest(req: IncomingMessage, res: ServerResponse, path: string, que
           return `${ident(col)} ${dir === 'desc' ? 'desc' : 'asc'}`
         })
         .join(', ')
-      const sql = `select ${cols} from ${table}${whereClause(query, params)}${order ? ` order by ${order}` : ''}`
+      // Like Supabase: at most 1000 rows per request; .range() sends offset and limit.
+      const limit = Math.min(Number(query.get('limit') ?? 1000), 1000)
+      const offset = Number(query.get('offset') ?? 0)
+      const sql = `select ${cols} from ${table}${whereClause(query, params)}${order ? ` order by ${order}` : ''} limit ${limit} offset ${offset}`
       const { rows } = await asCaller(claims, (c) => c.query(sql, params))
       const range = { 'Content-Range': rows.length ? `0-${rows.length - 1}/${rows.length}` : '*/0' }
       if (req.method === 'HEAD') return send(res, 200, undefined, range)

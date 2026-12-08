@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { GeriBildirim } from '../components/GeriBildirim'
+import { NasilKullanilir } from '../components/NasilKullanilir'
 import { ErrorNote, Field, Icon, Segmented, Switch, type IconName } from '../components/ui'
 import { useAuth, useProfile } from '../lib/auth'
 import { permission, pushChoice, pushSupported, turnOff, turnOn } from '../lib/bildirim'
@@ -9,10 +11,13 @@ import { canManage, rememberMe, rolLabel, supabase } from '../lib/supabase'
 import { useWorkshop } from '../lib/workshop'
 import { MIN_PASSWORD_LENGTH } from '../../shared/username'
 
-const lists = (): { to: string; label: string; note: string; icon: IconName }[] => [
+const lists = (malzemeler: boolean): { to: string; label: string; note: string; icon: IconName }[] => [
   { to: '/firmalar', label: t('Firmalar'), note: t('Sipariş veren firmalar ve iletişim bilgileri'), icon: 'building' },
   { to: '/turler', label: t('Türler'), note: t('Proje ve adım türleri'), icon: 'layers' },
   { to: '/uzmanliklar', label: t('Uzmanlıklar'), note: t('İmalattaki uzmanlıklar: Kaynakçı, Elektrikçi…'), icon: 'wrench' },
+  ...(malzemeler
+    ? [{ to: '/malzemeler', label: t('Malzemeler'), note: t('Malzeme eksik ve Sarf malzeme eksik listeleri'), icon: 'box' as IconName }]
+    : []),
 ]
 
 /** Everyone's account, plus the lists Genel Müdür, IT and Bölüm Sorumluları set up once. */
@@ -62,7 +67,7 @@ export function Ayarlar() {
         <section className="stack" aria-label={t('Listeler')}>
           <h3>{t('Listeler')}</h3>
           <div className="card rows link-list">
-            {lists().map((l) => (
+            {lists(!!data?.launchReady).map((l) => (
               <Link key={l.to} to={l.to} className="link-row press">
                 <Icon name={l.icon} size={22} />
                 <span className="link-text">
@@ -97,6 +102,10 @@ export function Ayarlar() {
           </p>
         </div>
       </section>
+
+      <NasilKullanilir />
+
+      {data?.launchReady ? <GeriBildirim /> : null}
 
       <button type="button" className="btn btn-danger btn-big press" onClick={() => void signOut()}>
         {t('Çıkış yap')}

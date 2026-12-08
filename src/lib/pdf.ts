@@ -127,9 +127,10 @@ export function icRaporuBelgesi(rapor: ProjeRaporu, data: Workshop): PdfBelge {
         }
       : null,
     talepler: rapor.talepler.map((tl) => {
-      const what = tl.kind === 'malzeme' ? birlestir([tl.material, tl.quantity]) : tl.note || t('Çizim hatalı')
+      const what = tl.kind === 'cizim' ? tl.note || t('Çizim hatalı') : birlestir([tl.material, tl.kalite, tl.quantity])
+      const kind = tl.kind === 'sarf' ? t('Sarf talebi') : tl.kind === 'malzeme' ? t('Malzeme talebi') : t('Çizim talebi')
       return {
-        ust: `${tl.kind === 'malzeme' ? t('Malzeme talebi') : t('Çizim talebi')}: ${what}`,
+        ust: `${kind}: ${what}`,
         alt: birlestir([
           data.steps.find((s) => s.id === tl.step_id)?.name,
           t('Açıldı: {time}', { time: anText(tl.created_at) }),

@@ -2,11 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Photo } from '../components/StepHistory'
 import { TalepList } from '../components/Talepler'
-import { Timeline } from '../components/Timeline'
 import { Dialog, ErrorNote, Field, Icon, Spinner } from '../components/ui'
 import { useProfile } from '../lib/auth'
 import { friendly } from '../lib/errors'
 import { t } from '../lib/i18n'
+import { filterProjects, readChoice, saveChoice, sortProjects, SIRALAR, type Sirala } from '../lib/projeListe'
 import { canManage, supabase } from '../lib/supabase'
 import {
   canHandleTalep,
@@ -40,23 +40,21 @@ export function progressText(steps: Step[]): string {
   return t('{done} / {total} adım bitti', { done: steps.filter((s) => s.status === 'done').length, total: steps.length })
 }
 
-type Layout = 'list' | 'timeline'
-const LAYOUT_KEY = 'felix.projeler.gorunum'
+const FIRMA_KEY = 'felix.projeler.firma'
+const SIRALA_KEY = { aktif: 'felix.projeler.sirala.aktif', biten: 'felix.projeler.sirala.biten' }
 
-function readLayout(): Layout {
-  try {
-    return localStorage.getItem(LAYOUT_KEY) === 'timeline' ? 'timeline' : 'list'
-  } catch {
-    return 'list'
-  }
-}
+/** Turkish; shown through t(). */
+const SIRALA_LABEL: Record<Sirala, string> = { teslim: 'Teslim tarihi', yeni: 'En yeni', ad: 'A-Z' }
 
 export function Projeler() {
   const me = useProfile()
   const manages = canManage(me.panel)
   const { data, error, change } = useWorkshop()
   const [showFinished, setShowFinished] = useState(false)
-  const [layout, setLayout] = useState<Layout>(readLayout)
+  const [firma, setFirma] = useState(() => readChoice<string>(FIRMA_KEY, null, ''))
+  const [siralaAktif, setSiralaAktif] = useState(() => readChoice<Sirala>(SIRALA_KEY.aktif, SIRALAR, 'teslim'))
+  const [siralaBiten, setSiralaBiten] = useState(() => readChoice<Sirala>(SIRALA_KEY.biten, SIRALAR, 'yeni'))
+  const [ara, setAra] = useState('')
   const [creating, setCreating] = useState(false)
   const [busyStep, setBusyStep] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -66,10 +64,6 @@ export function Projeler() {
     const active: Project[] = []
     const finished: Project[] = []
     for (const p of data.projects) (isFinished(data.stepsOf(p.id)) ? finished : active).push(p)
-    // Soonest delivery first; projects without a date go last.
-    const byDue = (a: Project, b: Project) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999')
-    active.sort(byDue)
-    finished.sort((a, b) => b.created_at.localeCompare(a.created_at))
     const open = data.steps.filter((s) => s.status !== 'done')
     // Requests go to whoever handles them: the managers, Satın alma, Tasarım.
     const talepler = data.talepler.filter((tl) => isOpen(tl) && canHandleTalep(data, me, tl))
@@ -106,16 +100,28 @@ export function Projeler() {
     setBusyStep(null)
   }
 
-  function pickLayout(next: Layout) {
-    setLayout(next)
-    try {
-      localStorage.setItem(LAYOUT_KEY, next)
-    } catch {
-      // Not being able to remember the choice is harmless.
-    }
+  // A remembered company that no longer exists counts as Tümü.
+  const firmaId = firma && data.company(firma) ? firma : null
+  const sirala = showFinished ? siralaBiten : siralaAktif
+  const lastFinished = (id: string) =>
+    data.stepsOf(id).reduce<string | null>((max, s) => (s.finished_at && (!max || s.finished_at > max) ? s.finished_at : max), null)
+  const list = sortProjects(
+    filterProjects(showFinished ? view.finished : view.active, firmaId, showFinished ? ara : '', (id) => data.company(id)?.name),
+    sirala,
+    lastFinished,
+    showFinished,
+  )
+
+  function pickFirma(next: string) {
+    setFirma(next)
+    saveChoice(FIRMA_KEY, next)
   }
 
-  const list = showFinished ? view.finished : view.active
+  function pickSirala(next: Sirala) {
+    if (showFinished) setSiralaBiten(next)
+    else setSiralaAktif(next)
+    saveChoice(showFinished ? SIRALA_KEY.biten : SIRALA_KEY.aktif, next)
+  }
 
   return (
     <div className="page">
@@ -227,17 +233,39 @@ export function Projeler() {
             {t('Biten ({n})', { n: view.finished.length })}
           </button>
         </div>
-        <div className="segmented narrow" role="group" aria-label={t('Görünüm')}>
-          <button type="button" className="press" aria-pressed={layout === 'list'} onClick={() => pickLayout('list')}>
-            {t('Liste')}
-          </button>
-          <button type="button" className="press" aria-pressed={layout === 'timeline'} onClick={() => pickLayout('timeline')}>
-            {t('Takvim')}
-          </button>
+        <div className="view-pick">
+          <select className="input" aria-label={t('Firma')} value={firmaId ?? ''} onChange={(e) => pickFirma(e.target.value)}>
+            <option value="">{t('Firma: Tümü')}</option>
+            {data.companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select className="input" aria-label={t('Sırala')} value={sirala} onChange={(e) => pickSirala(e.target.value as Sirala)}>
+            {SIRALAR.map((m) => (
+              <option key={m} value={m}>
+                {t('Sırala: {how}', { how: t(SIRALA_LABEL[m]) })}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      {list.length === 0 ? (
+      {showFinished ? (
+        <input
+          className="input"
+          type="search"
+          aria-label={t('Ara')}
+          placeholder={t('Ara: proje adı, kod, firma')}
+          value={ara}
+          onChange={(e) => setAra(e.target.value)}
+        />
+      ) : null}
+
+      {list.length === 0 && (firmaId || (showFinished && ara.trim())) ? (
+        <div className="card empty">{t('Bu seçimle eşleşen proje yok.')}</div>
+      ) : list.length === 0 ? (
         <div className="card empty">
           {showFinished
             ? t('Henüz biten proje yok.')
@@ -245,8 +273,6 @@ export function Projeler() {
               ? t('Aktif proje yok. "Yeni proje" ile başlayın.')
               : t('Şu anda aktif proje yok.')}
         </div>
-      ) : layout === 'timeline' ? (
-        <Timeline projects={list} data={data} />
       ) : (
         <div className="project-grid">
           {list.map((p) => (

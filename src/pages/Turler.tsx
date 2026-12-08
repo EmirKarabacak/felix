@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { BackToSettings } from '../components/Shell'
 import { EditableList } from '../components/EditableList'
-import { ErrorNote, Icon, Spinner } from '../components/ui'
+import { ErrorNote, Icon, Spinner, Switch } from '../components/ui'
 import { t } from '../lib/i18n'
 import { ONAY_KURALI, supabase } from '../lib/supabase'
 import { useWorkshop, type Workshop } from '../lib/workshop'
+import '../lansman-ayarlar.css'
 
 /** The two lists projects are built from: project types and step types. */
 export function Turler() {
@@ -61,22 +62,36 @@ export function Turler() {
           extra={
             data.ready
               ? (item) => (
-                  <select
-                    className="input uzmanlik-select"
-                    aria-label={t('{name} uzmanlığı', { name: item.name })}
-                    value={data.stepType(item.id)?.uzmanlik_id ?? ''}
-                    onChange={(e) => {
-                      const value = e.target.value || null
-                      void change(() => supabase.from('step_types').update({ uzmanlik_id: value }).eq('id', item.id))
-                    }}
-                  >
-                    <option value="">{t('Uzmanlık yok')}</option>
-                    {data.uzmanliklar.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </select>
+                  <>
+                    <select
+                      className="input uzmanlik-select"
+                      aria-label={t('{name} uzmanlığı', { name: item.name })}
+                      value={data.stepType(item.id)?.uzmanlik_id ?? ''}
+                      onChange={(e) => {
+                        const value = e.target.value || null
+                        void change(() => supabase.from('step_types').update({ uzmanlik_id: value }).eq('id', item.id))
+                      }}
+                    >
+                      <option value="">{t('Uzmanlık yok')}</option>
+                      {data.uzmanliklar.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
+                    </select>
+                    {data.launchReady ? (
+                      <label className="foto-switch">
+                        <span className="sub">{t('Fotoğraf')}</span>
+                        <Switch
+                          checked={data.stepType(item.id)?.foto_gerekli ?? true}
+                          label={t('{name}: bitiş fotoğrafı gerekli', { name: item.name })}
+                          onChange={(next) =>
+                            change(() => supabase.from('step_types').update({ foto_gerekli: next }).eq('id', item.id))
+                          }
+                        />
+                      </label>
+                    ) : null}
+                  </>
                 )
               : undefined
           }
@@ -90,6 +105,11 @@ export function Turler() {
               {t('Önerilen uzmanlık: adıma kişi atarken bu uzmanlıktaki kişiler üstte görünür. Uzmanlığı olmayan adımları Personel bitirince iş her zaman onay bekler.')}
             </div>
             <div className="hint">{t(ONAY_KURALI)}</div>
+            {data.launchReady ? (
+              <div className="hint">
+                {t('Fotoğraf: bitiş fotoğrafı gerekli. Kapalıysa iş fotoğrafsız biter (ör. sipariş, çizim).')}
+              </div>
+            ) : null}
           </>
         ) : null}
       </section>

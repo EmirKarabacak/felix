@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import '../lansman-malzeme.css'
 import { Link } from 'react-router-dom'
 import { useProfile } from '../lib/auth'
 import { t } from '../lib/i18n'
@@ -12,12 +13,15 @@ import {
   type Talep,
   type TalepActionName,
 } from '../lib/workshop'
+import { groupTalepler, groupableTalepler, type TalepGrubu } from '../lib/talepGrupla'
 import { ErrorNote, Icon } from './ui'
 
-/** "Malzeme eksik: 2" vana · 4 adet" or "Çizim hatalı" */
+/** "Malzeme eksik: Paslanmaz boru 2" (DN50) · AISI 316L · 6 m", "Sarf eksik: …" or "Çizim hatalı" */
 export function talepTitle(talep: Talep): string {
   if (talep.kind === 'cizim') return t('Çizim hatalı')
-  return [t('Malzeme eksik: {material}', { material: talep.material ?? '' }), talep.quantity].filter(Boolean).join(' · ')
+  const material = talep.material ?? ''
+  const head = talep.kind === 'sarf' ? t('Sarf eksik: {material}', { material }) : t('Malzeme eksik: {material}', { material })
+  return [head, talep.kalite, talep.quantity].filter(Boolean).join(' · ')
 }
 
 const STATUS_TONE: Record<Talep['status'], string> = {
@@ -65,8 +69,8 @@ export function TalepCard({ talep, where = false }: { talep: Talep; where?: bool
 
   return (
     <div className="talep">
-      <span className={`talep-icon ${talep.kind === 'malzeme' ? 'talep-malzeme' : 'talep-cizim'}`}>
-        <Icon name={talep.kind === 'malzeme' ? 'box' : 'doc'} size={20} />
+      <span className={`talep-icon ${talep.kind === 'cizim' ? 'talep-cizim' : 'talep-malzeme'}`}>
+        <Icon name={talep.kind === 'cizim' ? 'doc' : 'box'} size={20} />
       </span>
       <div className="talep-text">
         <div className="talep-top">
@@ -99,12 +103,12 @@ export function TalepCard({ talep, where = false }: { talep: Talep; where?: bool
                 {t('Ben ilgileniyorum')}
               </button>
             ) : null}
-            {talep.kind === 'malzeme' && talep.status === 'acik' ? (
+            {talep.kind !== 'cizim' && talep.status === 'acik' ? (
               <button type="button" className="btn btn-quiet press" disabled={busy} onClick={() => void act('siparis')}>
                 {t('Sipariş verildi')}
               </button>
             ) : null}
-            {talep.kind === 'malzeme' ? (
+            {talep.kind !== 'cizim' ? (
               <button type="button" className="btn btn-go press" disabled={busy} onClick={() => void act('geldi')}>
                 {t('Geldi')}
               </button>
@@ -121,14 +125,98 @@ export function TalepCard({ talep, where = false }: { talep: Talep; where?: bool
   )
 }
 
+type Gorunum = 'tek' | 'toplu'
+const GORUNUM_KEY = 'felix.talepler.gorunum'
+
+function readGorunum(): Gorunum {
+  try {
+    return localStorage.getItem(GORUNUM_KEY) === 'toplu' ? 'toplu' : 'tek'
+  } catch {
+    return 'tek'
+  }
+}
+
+/**
+ * A list of requests. With two or more open material or sarf requests it
+ * offers "Tek tek | Toplu": Toplu shows one line per item and kalite across
+ * projects (Satın alma's shopping list); tapping a line shows its requests.
+ */
 export function TalepList({ talepler, where = false, label }: { talepler: Talep[]; where?: boolean; label: string }) {
-  return (
-    <div className="card rows talepler" role="list" aria-label={label}>
-      {talepler.map((talep) => (
-        <div key={talep.id} role="listitem">
-          <TalepCard talep={talep} where={where} />
-        </div>
-      ))}
+  const [gorunum, setGorunum] = useState<Gorunum>(readGorunum)
+  const [acik, setAcik] = useState<string | null>(null)
+  const groupable = groupableTalepler(talepler)
+  const offersToplu = groupable.length >= 2
+  const toplu = offersToplu && gorunum === 'toplu'
+
+  function choose(next: Gorunum) {
+    setGorunum(next)
+    try {
+      localStorage.setItem(GORUNUM_KEY, next)
+    } catch {
+      // Private mode: the choice lasts until the page closes.
+    }
+  }
+
+  const row = (talep: Talep) => (
+    <div key={talep.id} role="listitem">
+      <TalepCard talep={talep} where={where} />
     </div>
+  )
+
+  return (
+    <>
+      {offersToplu ? (
+        <div className="segmented narrow talep-gorunum" role="group" aria-label={t('Talep görünümü')}>
+          {(
+            [
+              ['tek', t('Tek tek')],
+              ['toplu', t('Toplu')],
+            ] as const
+          ).map(([v, text]) => (
+            <button key={v} type="button" className="press" aria-pressed={gorunum === v} onClick={() => choose(v)}>
+              {text}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="card rows talepler" role="list" aria-label={label}>
+        {toplu ? (
+          <>
+            {groupTalepler(talepler).map((g) => (
+              <div key={g.key} role="listitem">
+                <GrupRow grup={g} open={acik === g.key} onToggle={() => setAcik(acik === g.key ? null : g.key)} />
+                {acik === g.key ? (
+                  <div className="talep-grup-icinde" role="list" aria-label={g.ad}>
+                    {g.talepler.map(row)}
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            {talepler.filter((tl) => !groupable.includes(tl)).map(row)}
+          </>
+        ) : (
+          talepler.map(row)
+        )}
+      </div>
+    </>
+  )
+}
+
+/** "Küresel vana 2" · AISI 316L", "8 adet · 2 proje" */
+function GrupRow({ grup, open, onToggle }: { grup: TalepGrubu; open: boolean; onToggle: () => void }) {
+  const amount = grup.toplam ?? t('{n} talep', { n: grup.talepler.length })
+  return (
+    <button type="button" className="talep-grup press" aria-expanded={open} onClick={onToggle}>
+      <span className="talep-icon talep-malzeme">
+        <Icon name="box" size={20} />
+      </span>
+      <span className="talep-grup-text">
+        <strong>{[grup.ad, grup.kalite].filter(Boolean).join(' · ')}</strong>
+        <span className="sub">{[amount, t('{n} proje', { n: grup.projeSayisi })].join(' · ')}</span>
+      </span>
+      <span className="go">
+        <Icon name="chevron" size={18} />
+      </span>
+    </button>
   )
 }

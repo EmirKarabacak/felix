@@ -1159,184 +1159,24 @@ h3 .count {
   flex-wrap: wrap;
   gap: 0.75rem;
   justify-content: space-between;
+  align-items: center;
+}
+
+/* Projeler: Firma and Sırala, side by side (launch update) */
+.view-pick {
+  display: flex;
+  gap: 0.5rem;
+  flex: 0 1 26rem;
+}
+
+.view-pick select.input {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .review-icon {
   background: var(--review-tint);
   color: var(--review-ink);
-}
-
-/* Takvim: projects as bars on a calendar */
-.tl {
-  --tl-label: 220px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding: 0;
-}
-
-.tl-inner {
-  position: relative;
-}
-
-.tl-head,
-.tl-row {
-  display: flex;
-}
-
-.tl-head {
-  height: 52px;
-  border-bottom: 1px solid var(--hair);
-}
-
-.tl-corner,
-.tl-label {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  flex: 0 0 var(--tl-label);
-  width: var(--tl-label);
-  box-sizing: border-box;
-  background: var(--surface);
-  border-right: 1px solid var(--hair);
-  padding: 0 0.75rem 0 1rem;
-}
-
-.tl-corner {
-  display: flex;
-  align-items: flex-end;
-  padding-bottom: 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--ink-2);
-}
-
-.tl-label {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  color: var(--ink);
-  text-decoration: none;
-  min-width: 0;
-}
-
-.tl-name {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tl-label .sub {
-  font-size: 0.8125rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tl-axis {
-  position: relative;
-  flex: 0 0 auto;
-}
-
-.tl-month,
-.tl-week {
-  position: absolute;
-  white-space: nowrap;
-  color: var(--ink-2);
-}
-
-.tl-month {
-  top: 6px;
-  padding-left: 6px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.tl-week {
-  bottom: 6px;
-  padding-left: 4px;
-  font-size: 0.75rem;
-}
-
-.tl-row {
-  border-bottom: 1px solid var(--hair);
-}
-
-.tl-row:last-of-type {
-  border-bottom: 0;
-}
-
-.tl-track {
-  position: relative;
-  flex: 0 0 auto;
-  background-image: linear-gradient(to right, var(--hair) 1px, transparent 1px);
-  background-repeat: repeat-x;
-}
-
-.tl-bar {
-  position: absolute;
-  top: 16px;
-  height: 24px;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--accent-tint);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.tl-fill {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  opacity: 0.55;
-}
-
-.tl-done { background: var(--ok-tint); box-shadow: inset 0 0 0 1.5px var(--green); }
-.tl-done .tl-fill { background: var(--green); }
-.tl-problem { background: var(--warn-tint); box-shadow: inset 0 0 0 1.5px var(--orange); }
-.tl-problem .tl-fill { background: var(--orange); }
-.tl-late { background: var(--danger-tint); box-shadow: inset 0 0 0 1.5px var(--red); }
-.tl-late .tl-fill { background: var(--red); }
-
-/* No delivery date: the right end fades out instead of stopping at a day. */
-.tl-open {
-  border-radius: 8px 0 0 8px;
-  -webkit-mask-image: linear-gradient(to right, #000 60%, transparent);
-  mask-image: linear-gradient(to right, #000 60%, transparent);
-}
-
-.tl-mark {
-  position: absolute;
-  top: 44px;
-  width: 8px;
-  height: 8px;
-  margin-left: -4px;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1.5px var(--surface);
-}
-
-.tl-today {
-  position: absolute;
-  top: 28px;
-  bottom: 0;
-  width: 0;
-  border-left: 2px solid var(--ink);
-  z-index: 1;
-  pointer-events: none;
-}
-
-.tl-today span {
-  position: absolute;
-  top: -2px;
-  left: 4px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--on-ink);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  line-height: 1.6;
-  white-space: nowrap;
 }
 
 /* Firmalar */
@@ -2253,12 +2093,19 @@ h3 .count {
   .company-count { grid-area: count; }
   .company .go { grid-area: go; }
 
-  .tl {
-    --tl-label: 128px;
+  .view-bar .segmented,
+  .view-bar .view-pick {
+    flex: 1 1 100%;
   }
 
-  .view-bar .segmented {
-    flex: 1 1 100%;
+  /* "Sırala: Teslim tarihi" does not fit beside the company on a phone. */
+  .view-pick {
+    flex-direction: column;
+  }
+
+  .view-pick select.input {
+    flex: none;
+    width: 100%;
   }
 
   .head-actions {

@@ -136,6 +136,10 @@ export const genel: Dictionary = {
   'Kullanıcı adı en az 3 karakter olmalı; harf, rakam, nokta, tire kullanılabilir.':
     'Username must be at least 3 characters; letters, numbers, dots and dashes are allowed.',
   'Şifre en az 6 karakter olmalı.': 'Password must be at least 6 characters.',
+  'Şifre en az 8 karakter olmalı.': 'Password must be at least 8 characters.',
+  'Geri bildirimleri yalnızca Genel Müdür ve IT kapatabilir.': 'Only the General Manager and IT can close feedback.',
+  'Geri bildirim bulunamadı.': 'Feedback not found.',
+  'Projeyi yalnızca Genel Müdür, IT ve Bölüm Sorumluları kopyalayabilir.': 'Only the General Manager, IT and Department Heads can copy a project.',
   'Bu kullanıcı adı zaten kullanılıyor.': 'This username is already taken.',
   'Hesap oluşturulamadı.': 'The account could not be created.',
   'Oturum bulunamadı. Yeniden giriş yapın.': 'Session not found. Sign in again.',

@@ -12,6 +12,7 @@ import { ProjeDetay } from './pages/ProjeDetay'
 import { Projeler } from './pages/Projeler'
 import { Ozet } from './pages/Ozet'
 import { Firmalar } from './pages/Firmalar'
+import { Malzemeler } from './pages/Malzemeler'
 import { Turler } from './pages/Turler'
 import { WorkshopProvider } from './lib/workshop'
 import { Setup } from './pages/Setup'
@@ -66,6 +67,7 @@ export function App() {
             <>
               <Route path="/ekip" element={<Ekip />} />
               <Route path="/firmalar" element={<Firmalar />} />
+              <Route path="/malzemeler" element={<Malzemeler />} />
               <Route path="/turler" element={<Turler />} />
               <Route path="/uzmanliklar" element={<Uzmanliklar />} />
             </>
