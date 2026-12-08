@@ -51,7 +51,22 @@ wants every addition simple ("too complicated" is the failure mode).
      (1,434 materials, 116 sarf; rows marked H in "Kalsın mı?" skipped).
      Generator: `felix/malzeme/kaynak/gen2.py` in project files.
 
+8. **Satın alma shopping list.** In Talepler, open material and sarf requests
+   can be seen two ways with one switch: `Tek tek` (each request, as today) and
+   `Toplu` (grouped by material + kalite across projects: "2\" küresel vana,
+   AISI 316L: 12 adet, 3 proje"), tapping a group shows its requests.
+9. **Keep the database awake** (Claude's call, invisible): a daily Vercel cron
+   that makes one small database request, so the free Supabase plan never
+   pauses Felix.
+10. **Weekly backup** of the database to a place Emir owns (destination being
+   asked).
+
 ## Not in this update
+
+Due-date reminders: Emir does not want them ("we are not rushing people, we
+are trying to see how long everything takes"); Felix measures, it does not
+push.
+
 
 Bulk-adding people (Emir adds them once by hand), project chat (after launch),
 electric/automation, pump and safety material (later), paid Supabase plan
