@@ -1,0 +1,211 @@
+/* Launch update: material picker (MalzemeSec), Malzemeler page, Toplu talepler.
+   Only the tokens from src/styles.css. */
+
+.malzeme-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.malzeme-matches {
+  padding: 0 0.875rem;
+  max-height: 22rem;
+  overflow-y: auto;
+}
+
+.malzeme-match {
+  width: 100%;
+  min-height: 52px;
+  padding: 0.375rem 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.0625rem;
+  min-width: 0;
+}
+
+.malzeme-match strong,
+.malzeme-match .sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.malzeme-match strong {
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.malzeme-kendim {
+  min-height: 48px;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 1rem;
+}
+
+.malzeme-none {
+  padding: 0.75rem 0 0.25rem;
+}
+
+.malzeme-loading {
+  padding: 0.5rem 0.25rem;
+}
+
+.malzeme-secili {
+  --r: 14px;
+  border-radius: var(--r);
+  padding: 0.625rem 0.5rem 0.625rem 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.malzeme-secili-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.malzeme-secili-text strong {
+  font-weight: 600;
+}
+
+.malzeme-back {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.kalite-seg {
+  flex-wrap: wrap;
+}
+
+.kalite-seg button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 0 0.75rem;
+}
+
+.miktar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.miktar-row > .input:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 10rem;
+}
+
+.birim-text {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.miktar-row .birim-select {
+  flex: 0 0 auto;
+  width: 7rem;
+}
+
+/* Talepler: Tek tek | Toplu */
+
+.talep-grup {
+  width: 100%;
+  min-height: 56px;
+  padding: 0.625rem 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.talep-grup-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.talep-grup-text strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.talep-grup .go {
+  color: var(--ink-3);
+  display: flex;
+  flex: 0 0 auto;
+  transition: transform 150ms ease;
+}
+
+.talep-grup[aria-expanded='true'] .go {
+  transform: rotate(90deg);
+}
+
+.talep-grup-icinde {
+  padding-left: 1.25rem;
+  border-left: 2px solid var(--hair);
+  margin-bottom: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talep-grup .go {
+    transition: none;
+  }
+}
+
+/* Malzemeler page */
+.malzeme-list {
+  padding: 0 0.5rem 0 1rem;
+}
+
+.malzeme-row {
+  width: 100%;
+  min-height: 56px;
+  padding: 0.5rem 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.malzeme-row-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.malzeme-row-text strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.malzeme-row .chips {
+  margin-top: 0.125rem;
+}
+
+.malzeme-row .birim-text {
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.malzeme-row .go {
+  color: var(--ink-3);
+  display: flex;
+  flex: 0 0 auto;
+}

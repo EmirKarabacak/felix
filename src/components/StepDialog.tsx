@@ -4,11 +4,12 @@ import { shrinkPhoto, uploadFile } from '../lib/dosyalar'
 import { t } from '../lib/i18n'
 import { SEVIYE_LABEL, SEVIYELER, canManage, supabase, type Profile } from '../lib/supabase'
 import {
-  PROBLEM_REASONS,
+  SARF_REASON,
   SHOWN_LABEL,
   formatDay,
   formatMoment,
   groupPeople,
+  problemReasons,
   reportProblem,
   shownStatus,
   stepAction,
@@ -17,6 +18,7 @@ import {
   type Workshop,
 } from '../lib/workshop'
 import { FileSection } from './Dosyalar'
+import { BOS_SECIM, MalzemeSec, secimDegerleri, secimTamam, type Secim } from './MalzemeSec'
 import { Photo, StepHistory } from './StepHistory'
 import { TalepList } from './Talepler'
 import { Dialog, ErrorNote, Field, Icon } from './ui'
@@ -41,6 +43,7 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
   const [note, setNote] = useState('')
   const [material, setMaterial] = useState('')
   const [quantity, setQuantity] = useState('')
+  const [secim, setSecim] = useState<Secim>(BOS_SECIM)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [rejectNote, setRejectNote] = useState('')
@@ -72,8 +75,9 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
 
   // Finishing takes a photo of the work, like returning a Lime bike (0009),
   // for everyone. "İşi bitir" opens the camera; once the photo is taken it is
-  // added to the step's files and the step is finished.
-  const needsPhoto = data.photoReady
+  // added to the step's files and the step is finished. After 0012 a step type
+  // can turn the photo off (Türler); a step with no type still needs one.
+  const needsPhoto = data.photoReady && !(data.launchReady && data.stepType(step.step_type_id)?.foto_gerekli === false)
 
   function finish() {
     if (needsPhoto) camera.current?.click()
@@ -94,18 +98,33 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
   }
 
   // After 0008, "Malzeme eksik" names the material, and opens a request for it.
-  const asksMaterial = data.ready && reason === 'Malzeme eksik'
+  // After 0012 it is picked from the material list, and "Sarf malzeme eksik"
+  // from the sarf list (a sarf request does not stop the step).
+  const picks = data.launchReady && (reason === 'Malzeme eksik' || reason === SARF_REASON) // i18n-ok: stored reasons
+  const asksMaterial = data.ready && !data.launchReady && reason === 'Malzeme eksik' // i18n-ok: the stored reason
+  const canReport = Boolean(reason) && (picks ? secimTamam(secim) : !asksMaterial || Boolean(material.trim()))
+
+  function pickReason(r: string) {
+    if (r !== reason) setSecim(BOS_SECIM)
+    setReason(r)
+  }
 
   function report() {
-    if (!reason || (asksMaterial && !material.trim())) return
+    if (!reason || !canReport) return
+    const picked = picks ? secimDegerleri(secim) : null
     void run(
-      () => reportProblem(data!, step!.id, reason, note, asksMaterial ? material : undefined, asksMaterial ? quantity : undefined),
+      () =>
+        picked
+          ? reportProblem(data!, step!.id, reason, note, picked.material, picked.quantity, picked.kalite, picked.malzemeId)
+          : reportProblem(data!, step!.id, reason, note, asksMaterial ? material : undefined, asksMaterial ? quantity : undefined),
       () => {
+        // A sarf request leaves the step as it was: back to the step, where it shows under Talepler.
         setReporting(false)
         setReason(null)
         setNote('')
         setMaterial('')
         setQuantity('')
+        setSecim(BOS_SECIM)
       },
     )
   }
@@ -176,13 +195,16 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
     return (
       <Dialog title={t('Sorun nedir?')} subtitle={step.name} onClose={() => setReporting(false)} focusFirst={false}>
         <div className="card rows checklist" role="group" aria-label={t('Sorun türü')}>
-          {PROBLEM_REASONS.map((r) => (
-            <button key={r} type="button" className="check-row press" aria-pressed={reason === r} onClick={() => setReason(r)}>
+          {problemReasons(data).map((r) => (
+            <button key={r} type="button" className="check-row press" aria-pressed={reason === r} onClick={() => pickReason(r)}>
               <span>{t(r)}</span>
               {reason === r ? <Icon name="check" /> : null}
             </button>
           ))}
         </div>
+        {picks && reason ? (
+          <MalzemeSec key={reason} liste={reason === SARF_REASON ? 'sarf' : 'malzeme'} value={secim} onChange={setSecim} />
+        ) : null}
         {asksMaterial ? (
           <div className="pair material-pair">
             <Field label={t('Eksik malzeme')} hint={t('Satın alma ve bölüm sorumluları görür.')}>
@@ -216,7 +238,11 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
           hint={
             data.ready && reason === 'Çizim hatalı' // i18n-ok: the stored reason
               ? t('Tasarım görür. Örnek: hangi ölçü yanlış.')
-              : t('Örnek: hangi makine, ne oldu.')
+              : reason === SARF_REASON
+                ? t('Satın alma görür. İş durmaz.')
+                : picks
+                  ? t('Satın alma ve bölüm sorumluları görür.')
+                  : t('Örnek: hangi makine, ne oldu.')
           }
         >
           {(id) => <input id={id} className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />}
@@ -225,7 +251,7 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
         <button
           type="button"
           className="btn btn-warn btn-big press"
-          disabled={busy || !reason || (asksMaterial && !material.trim())}
+          disabled={busy || !canReport}
           onClick={report}
         >
           {busy ? t('Bildiriliyor…') : t('Sorunu bildir')}
