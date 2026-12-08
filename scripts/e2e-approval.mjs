@@ -75,7 +75,11 @@ await page.evaluate(async () => {
 await nav(page, 'Ayarlar')
 await page.locator('a.link-row', { hasText: 'Türler' }).click()
 await page.locator('section[aria-label="Adım türleri"] .name-row').first().waitFor()
-expect(await page.getByRole('switch').count() === 0, 'Türler has no approval switches')
+// (The only switches are the launch update's "Fotoğraf" ones.)
+expect(
+  (await page.getByRole('switch').count()) === (await page.locator('.foto-switch').count()),
+  'Türler has no approval switches',
+)
 
 await nav(page, 'Projeler')
 await page.getByRole('button', { name: 'Yeni proje' }).click()
