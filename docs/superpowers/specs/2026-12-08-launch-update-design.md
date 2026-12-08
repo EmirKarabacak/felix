@@ -55,8 +55,13 @@ wants every addition simple ("too complicated" is the failure mode).
    can be seen two ways with one switch: `Tek tek` (each request, as today) and
    `Toplu` (grouped by material + kalite across projects: "2\" küresel vana,
    AISI 316L: 12 adet, 3 proje"), tapping a group shows its requests.
+9. **Security tidy-up** (Claude's call, invisible): revoke EXECUTE from anon
+   on the SECURITY DEFINER functions the Supabase linter lists (they already
+   refuse without a sign-in), set search_path on `dosya_kok`, minimum password
+   length 6 → 8 (`MIN_PASSWORD_LENGTH`; existing passwords keep working).
 
 ## Not in this update
+
 
 Due-date reminders: Emir does not want them ("we are not rushing people, we
 are trying to see how long everything takes"); Felix measures, it does not
@@ -65,7 +70,7 @@ push.
 
 Bulk-adding people (Emir adds them once by hand), project chat (after launch),
 electric/automation, pump and safety material (later), paid Supabase plan
-(after the app is finished), keep-awake check and backups (Emir: "I will set it up later").
+(after the app is finished), keep-awake check and backups (Emir: "I will set it up later"), legal/KVKK screens (Emir collects signed agreement from each worker himself).
 
 ## Data wipe before launch
 
