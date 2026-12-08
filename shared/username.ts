@@ -31,7 +31,7 @@ export function loginIdToEmail(typed: string): string {
   return value.includes('@') ? value.toLowerCase() : usernameToEmail(normalizeUsername(value))
 }
 
-export const MIN_PASSWORD_LENGTH = 6
+export const MIN_PASSWORD_LENGTH = 8
 
 /**
  * Supabase's dashboard shows the project address in several forms, some with

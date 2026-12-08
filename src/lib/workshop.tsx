@@ -63,11 +63,13 @@ export type CompanyDetails = {
   notes: string | null
 }
 /** uzmanlik_id: the suggested uzmanlık, which also decides approval (0008). */
-export type StepType = NamedItem & { uzmanlik_id: string | null }
+/** foto_gerekli (0012): a finish needs a photo; true before 0012 has run. */
+export type StepType = NamedItem & { uzmanlik_id: string | null; foto_gerekli: boolean }
 export type Uzmanlik = NamedItem
 export type KisiUzmanlik = { user_id: string; uzmanlik_id: string; seviye: Seviye }
 
-export type TalepKind = 'malzeme' | 'cizim'
+/** sarf (0012): a missing consumable; it does not stop the step. */
+export type TalepKind = 'malzeme' | 'cizim' | 'sarf'
 export type TalepStatus = 'acik' | 'siparis' | 'geldi' | 'cozuldu'
 /** A request opened by "Sorun bildir": missing material or a wrong drawing. */
 export type Talep = {
@@ -77,6 +79,10 @@ export type Talep = {
   kind: TalepKind
   material: string | null
   quantity: string | null
+  /** The quality picked with the material, e.g. "AISI 316L" (0012). */
+  kalite: string | null
+  /** The item picked from the material list; null when typed (0012). */
+  malzeme_id: string | null
   note: string | null
   status: TalepStatus
   created_by: string | null
@@ -136,6 +142,8 @@ type Raw = {
   anahtarlar: { project_id: string; anahtar: string }[]
   /** False until 0011 has been run: codes are then typed, and there is no report or delivery. */
   reportReady: boolean
+  /** False until 0012 has been run: no material lists, sarf, feedback, Kopyala or photo switch. */
+  launchReady: boolean
   stepTypes: StepType[]
   projectTypes: NamedItem[]
   projectTypeSteps: ProjectTypeStep[]
@@ -208,11 +216,11 @@ async function load(): Promise<Raw> {
     if (!isMissingColumn(full.error)) return { result: full, photoReady: true }
     return { result: await stepsQuery(STEP_COLUMNS), photoReady: false }
   }
-  const [projectsLoad, stepsLoad, assignees, stepTypes, projectTypes, projectTypeSteps, companies, companyDetails, bolumler, uzmanliklar, kisiUzmanliklari, talepler, dosyalar, bildirimLoad, anahtarlar] = await Promise.all([
+  const [projectsLoad, stepsLoad, assignees, stepTypesLoad, projectTypes, projectTypeSteps, companies, companyDetails, bolumler, uzmanliklar, kisiUzmanliklari, talepler, dosyalar, bildirimLoad, anahtarlar] = await Promise.all([
     loadProjects(),
     loadSteps(),
     supabase.from('step_assignees').select('step_id, user_id'),
-    supabase.from('step_types').select(ready ? 'id, name, uzmanlik_id' : 'id, name').order('name'),
+    loadStepTypes(ready),
     supabase.from('project_types').select('id, name').order('name'),
     supabase.from('project_type_steps').select('id, project_type_id, step_type_id, position').order('position'),
     supabase.from('companies').select('id, name').order('name'),
@@ -220,12 +228,7 @@ async function load(): Promise<Raw> {
     stage >= 7 ? supabase.from('bolumler').select(ready ? 'id, name, kod' : 'id, name').order('name') : none,
     ready ? supabase.from('uzmanliklar').select('id, name').order('name') : none,
     ready ? supabase.from('kisi_uzmanliklari').select('user_id, uzmanlik_id, seviye') : none,
-    ready
-      ? supabase
-          .from('talepler')
-          .select('id, project_id, step_id, kind, material, quantity, note, status, created_by, created_at, handler_id, handled_at, ordered_at, closed_at, closed_by')
-          .order('created_at')
-      : none,
+    ready ? loadTalepler() : none,
     ready ? loadDosyalar() : none,
     // Alongside the rest, not after it: one more wait would slow every screen.
     loadBildirimler(ready),
@@ -236,6 +239,7 @@ async function load(): Promise<Raw> {
   knownStage = people.stage
   const steps = stepsLoad.result
   const projects = projectsLoad.result
+  const stepTypes = stepTypesLoad.result
   const failed = [projects, steps, assignees, stepTypes, projectTypes, projectTypeSteps, companies, companyDetails, bolumler, uzmanliklar, kisiUzmanliklari, talepler, dosyalar].find((r) => r.error)
   if (failed?.error) throw failed.error
   return {
@@ -246,7 +250,7 @@ async function load(): Promise<Raw> {
     bolumler: (bolumler.data as unknown as Bolum[]).map((b) => ({ ...b, kod: b.kod ?? null })),
     uzmanliklar: uzmanliklar.data as Uzmanlik[],
     kisiUzmanliklari: kisiUzmanliklari.data as KisiUzmanlik[],
-    talepler: talepler.data as Talep[],
+    talepler: (talepler.data as unknown as Talep[]).map((t) => ({ ...t, kalite: t.kalite ?? null, malzeme_id: t.malzeme_id ?? null })),
     dosyalar: (dosyalar.data as unknown as Dosya[]).map((d) => ({ ...d, musteriye: d.musteriye ?? false })),
     bolumReady: stage >= 7,
     ready,
@@ -255,7 +259,12 @@ async function load(): Promise<Raw> {
     bildirimReady: bildirimLoad.ready,
     anahtarlar,
     reportReady: projectsLoad.reportReady,
-    stepTypes: (stepTypes.data as unknown as StepType[]).map((t) => ({ ...t, uzmanlik_id: t.uzmanlik_id ?? null })),
+    launchReady: stepTypesLoad.launchReady,
+    stepTypes: (stepTypes.data as unknown as StepType[]).map((t) => ({
+      ...t,
+      uzmanlik_id: t.uzmanlik_id ?? null,
+      foto_gerekli: t.foto_gerekli ?? true,
+    })),
     projectTypes: projectTypes.data as NamedItem[],
     projectTypeSteps: projectTypeSteps.data as ProjectTypeStep[],
     companies: companies.data as Company[],
@@ -273,6 +282,23 @@ async function loadProjects() {
   const full = await query(`${COLUMNS}, teslim_at`)
   if (!isMissingColumn(full.error)) return { result: full, reportReady: true }
   return { result: await query(COLUMNS), reportReady: false }
+}
+
+// The photo switch (0012) tells whether the launch update's database part has run.
+async function loadStepTypes(after0008: boolean) {
+  const query = (columns: string) => supabase.from('step_types').select(columns).order('name')
+  if (!after0008) return { result: await query('id, name'), launchReady: false }
+  const full = await query('id, name, uzmanlik_id, foto_gerekli')
+  if (!isMissingColumn(full.error)) return { result: full, launchReady: true }
+  return { result: await query('id, name, uzmanlik_id'), launchReady: false }
+}
+
+async function loadTalepler() {
+  const COLUMNS =
+    'id, project_id, step_id, kind, material, quantity, note, status, created_by, created_at, handler_id, handled_at, ordered_at, closed_at, closed_by'
+  const query = (columns: string) => supabase.from('talepler').select(columns).order('created_at')
+  const full = await query(`${COLUMNS}, kalite, malzeme_id`)
+  return isMissingColumn(full.error) ? query(COLUMNS) : full
 }
 
 async function loadDosyalar() {
@@ -512,11 +538,11 @@ export function canManageFiles(data: Workshop, me: Profile): boolean {
   return canManage(me.panel) || data.bolumKod(me.bolum_id) === 'tasarim'
 }
 
-/** Who may move a request along: the managers, Satın alma for material, Tasarım for drawings. */
+/** Who may move a request along: the managers, Satın alma for material and sarf, Tasarım for drawings. */
 export function canHandleTalep(data: Workshop, me: Profile, talep: Pick<Talep, 'kind'>): boolean {
   if (canManage(me.panel)) return true
   const kod = data.bolumKod(me.bolum_id)
-  return talep.kind === 'malzeme' ? kod === 'satinalma' : kod === 'tasarim'
+  return talep.kind === 'cizim' ? kod === 'tasarim' : kod === 'satinalma'
 }
 
 export const isOpen = (t: Pick<Talep, 'status'>) => t.status === 'acik' || t.status === 'siparis'
@@ -546,6 +572,8 @@ export function reportProblem(
   note: string,
   material?: string,
   quantity?: string,
+  kalite?: string,
+  malzemeId?: string,
 ) {
   if (!data.ready) return stepAction(stepId, 'problem', reason, note)
   return supabase.rpc('sorun_bildir', {
@@ -554,6 +582,8 @@ export function reportProblem(
     p_note: note || null,
     p_material: material || null,
     p_quantity: quantity || null,
+    // Only after 0012, which added these arguments.
+    ...(data.launchReady ? { p_kalite: kalite || null, p_malzeme_id: malzemeId || null } : {}),
   })
 }
 
@@ -624,8 +654,13 @@ export const SHOWN_LABEL: Record<Shown, string> = {
   waiting: 'Bekliyor',
 }
 
-/** Stored as written (in Turkish); shown through t(). */
-export const PROBLEM_REASONS = ['Malzeme eksik', 'Çizim hatalı', 'Makine arızası', 'Başka bir sorun'] // i18n-ok
+/** Stored as written (in Turkish); shown through t(). "Sarf malzeme eksik" (0012) does not stop the step. */
+export const PROBLEM_REASONS = ['Malzeme eksik', 'Sarf malzeme eksik', 'Çizim hatalı', 'Makine arızası', 'Başka bir sorun'] // i18n-ok
+export const SARF_REASON = 'Sarf malzeme eksik' // i18n-ok
+
+/** The reasons to offer: "Sarf malzeme eksik" only once 0012 has run. */
+export const problemReasons = (data: Pick<Workshop, 'launchReady'>) =>
+  data.launchReady ? PROBLEM_REASONS : PROBLEM_REASONS.filter((r) => r !== SARF_REASON)
 
 /** A project is finished when it has steps and all of them are done. */
 export function isFinished(steps: Step[]): boolean {
