@@ -97,5 +97,11 @@
 
   .name-row:has(.foto-switch) .foto-switch {
     order: 3;
+    margin-right: 0.5rem;
   }
+}
+
+/* Room for the name next to the uzmanlık picker and the photo switch. */
+.narrow-section:has(.foto-switch) {
+  max-width: 44rem;
 }

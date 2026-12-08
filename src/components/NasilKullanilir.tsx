@@ -29,7 +29,7 @@ const parts = (): { title: string; text: string }[] => [
   },
   {
     title: t('Sarf malzeme eksik'),
-    text: t('Matkap ucu, kaynak teli, boya gibi sarf malzeme bitince Sorun bildir > Sarf malzeme eksik seçin. İşiniz durmaz, devam edebilirsiniz; Satın alma talebi görür.'),
+    text: t('Matkap ucu, kaynak teli, boya gibi sarf malzeme bitince Sorun bildir > Sarf malzeme eksik seçin. İşiniz durmaz, devam edebilirsiniz; Satın alma ve bölüm sorumluları talebi görür.'),
   },
   {
     title: t('Öneri / sorun yaz'),

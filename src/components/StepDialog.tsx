@@ -239,7 +239,7 @@ export function StepDialog({ stepId, onClose }: { stepId: string; onClose: () =>
             data.ready && reason === 'Çizim hatalı' // i18n-ok: the stored reason
               ? t('Tasarım görür. Örnek: hangi ölçü yanlış.')
               : reason === SARF_REASON
-                ? t('Satın alma görür. İş durmaz.')
+                ? t('Satın alma ve bölüm sorumluları görür. İş durmaz.')
                 : picks
                   ? t('Satın alma ve bölüm sorumluları görür.')
                   : t('Örnek: hangi makine, ne oldu.')

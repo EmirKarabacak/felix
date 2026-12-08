@@ -18,8 +18,8 @@ export const lansmanAyarlar: Dictionary = {
     'If something stops the job, tap Report a problem and pick the reason. The job becomes "Problem reported". When it is solved, a department head taps "Problem solved, continue".',
   'Nedeni Malzeme eksik seçin, malzemenin adından birkaç harf yazın ve listeden seçin. Gerekirse kaliteyi (ör. AISI 304) ve miktarı girin; not eklemek isteğe bağlıdır. Listede yoksa "Listede yok, kendim yazayım" deyin. Satın alma talebi görür, malzeme gelince size haber gelir.':
     'Pick Missing material as the reason, type a few letters of the material and pick it from the list. If asked, choose the grade (e.g. AISI 304) and enter the quantity; a note is optional. If it is not in the list, tap "Not in the list, I\'ll type it". Purchasing sees the request, and you are told when the material arrives.',
-  'Matkap ucu, kaynak teli, boya gibi sarf malzeme bitince Sorun bildir > Sarf malzeme eksik seçin. İşiniz durmaz, devam edebilirsiniz; Satın alma talebi görür.':
-    'When a consumable such as drill bits, welding wire or paint runs out, choose Report a problem > Consumable missing. Your job does not stop, you can carry on; Purchasing sees the request.',
+  'Matkap ucu, kaynak teli, boya gibi sarf malzeme bitince Sorun bildir > Sarf malzeme eksik seçin. İşiniz durmaz, devam edebilirsiniz; Satın alma ve bölüm sorumluları talebi görür.':
+    'When a consumable such as drill bits, welding wire or paint runs out, choose Report a problem > Consumable missing. Your job does not stop, you can carry on; Purchasing and department heads see the request.',
   'Felix ile ilgili bir sorun görürseniz ya da bir fikriniz varsa Ayarlar > Öneri / sorun yaz kutusuna yazın.':
     'If you see a problem with Felix or have an idea, write it in Settings > Suggestion / problem.',
 

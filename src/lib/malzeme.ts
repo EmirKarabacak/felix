@@ -17,11 +17,12 @@ export function loadMalzemeler(): Promise<Malzeme[]> {
     cache = (async () => {
       const rows: Malzeme[] = []
       // PostgREST hands out at most 1,000 rows at a time.
-      for (let from = 0; ; from += 1000) {
+      for (let from = 0; from < 50_000; from += 1000) {
         const { data, error } = await supabase
           .from('malzemeler')
           .select('id, liste, kod, ad, kategori, alt_grup, teknik, kaliteler, birim')
           .order('ad')
+          .order('id')
           .range(from, from + 999)
         if (error) throw error
         rows.push(...((data ?? []) as Malzeme[]))

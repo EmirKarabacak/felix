@@ -15,7 +15,7 @@ export const lansmanMalzeme: Dictionary = {
   Değiştir: 'Change',
   Kalite: 'Grade',
   Birim: 'Unit',
-  'Satın alma görür. İş durmaz.': 'Purchasing sees this. The job does not stop.',
+  'Satın alma ve bölüm sorumluları görür. İş durmaz.': 'Purchasing and department heads see this. The job does not stop.',
 
   // Talepler
   'Sarf eksik: {material}': 'Consumable missing: {material}',
